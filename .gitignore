@@ -39,3 +39,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Local firmware checks
+firmware/*.exe
+build-check/
+.android-sdk/
+.build-tools/
+.gradle-local/
+apks/
