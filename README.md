@@ -57,10 +57,22 @@ The NDEF message must contain a well-known URI record with prefix byte `00` and 
 
 | Machine | URI | Products |
 | --- | --- | --- |
-| Coffee and snacks | `coffeetap://machine/coffee-01` | Tea, espresso, latte, cappuccino; chips, water, chocolate |
-| Vending | `coffeetap://machine/vending-01` | Chips, water, chocolate |
+| Coffee and snacks | `coffeetap://machine/coffee-01` | Tea, espresso, latte, cappuccino; Hohos, water, chocolate |
+| Vending | `coffeetap://machine/vending-01` | Hohos, water, chocolate |
 
-After reading the URI, the app orders by sending an NFC-A READ of page `0xF1` (hot drink) or `0xF2` (snack). The machine answers `CT`, the item and a status (0 accepted, 1 busy, 2 fault); credits are deducted only on 0. This needs the `vending-machine` firmware, not the saved `final-demo` HEX, and works on Android only. Both sides must agree: `src/domain/order.ts` here, `nfc_pn532.inc` there.
+After reading the URI, the app orders by sending an NFC-A READ of page `0xF1` (hot drink: kettle and pump) or `0xF2` (snack: the spring with the Hohos). The machine answers `CT`, the item and a status (0 accepted, 1 busy, 2 fault); credits are deducted only on 0. This needs the `vending-machine` firmware, not the saved `final-demo` HEX, and works on Android only. Both sides must agree: `src/domain/order.ts` here, `nfc_pn532.inc` there.
+
+### Game points
+
+The machine's LCD runs a runner game played with its push button: each Hohos jumped is 1 point. Points add up on the machine until a phone collects them. In the app, **Collect points from machine** reads the tag, then sends a READ of page `0xF3`. The 16-byte answer is:
+
+| Byte | 0 | 1 | 2 | 3 | 4 | 5 | 6–15 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Value | `0x43` `C` | `0x54` `T` | `0x03` | status | points low | points high | 0 |
+
+Status 0 means the points are included (`low + high × 256`, 0–65535). Status 3 means there is nothing to collect. The machine clears its points once it has sent this answer; a repeated READ in the same tap gets the same answer and isn't counted twice. There is no anti-cheat.
+
+**1 point = 0.10 EGP** (`POINT_CENTS` in `src/domain/wallet.ts`). When paying, the **Use N points** switch (on by default) spends up to the item's price in points: points used = min(points, ⌊price ÷ 10 piastres⌋). The price never goes below 0 and unused points stay in the wallet. Receipts show the discount and the points used. Wallets and receipts saved before points existed still load, with 0 points. Collecting works on the Android app only; simulated purchases can spend points but never earn them.
 
 A UTF-8 NDEF Text record containing the same URI is also accepted. Scanning unrelated tags, unknown machines, or a machine that doesn't sell the selected product does not deduct credits.
 

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { freshWallet, machineFromUri, purchase, restoreWallet } from '../src/domain/wallet';
+import { addPoints, freshWallet, machineFromUri, POINT_CENTS, purchase, restoreWallet } from '../src/domain/wallet';
 import { machineFromRecords } from '../src/domain/ndef';
-import { checkOrderReply, orderCommand } from '../src/domain/order';
+import { checkOrderReply, orderCommand, parsePointsReply, pointsCommand } from '../src/domain/order';
 const uri = 'coffeetap://machine/coffee-01';
 const bytes = (s: string) => [...Buffer.from(s)];
 test('recognizes the machine in a PN532 URI record and an NDEF text record', () => {
@@ -53,4 +53,61 @@ test('only an accepted order for the same item passes', () => {
   assert.throws(() => checkOrderReply('vending', reply(2, 2)), /fault/);
   assert.throws(() => checkOrderReply('coffee', reply(2, 0)), /did not understand/);
   assert.throws(() => checkOrderReply('coffee', []), /did not understand/);
+});
+const pointsReply = (status: number, low: number, high: number) => [0x43, 0x54, 0x03, status, low, high, ...Array<number>(10).fill(0)];
+const when = '2026-12-06T12:00:00Z';
+test('reads the points the machine sends, and 0 when there is nothing to collect', () => {
+  assert.deepEqual(pointsCommand(), [0x30, 0xf3]);
+  assert.equal(parsePointsReply(pointsReply(0, 42, 0)), 42);
+  assert.equal(parsePointsReply(pointsReply(0, 0x34, 0x12)), 0x1234);
+  assert.equal(parsePointsReply(pointsReply(0, 255, 255)), 65535);
+  assert.equal(parsePointsReply(pointsReply(3, 0, 0)), 0);
+});
+test('a wrong or short points reply throws', () => {
+  for (const reply of [[], [0x43, 0x54, 0x03, 0], [0x43, 0x54, 0x02, 0, 5, 0], [0x41, 0x54, 0x03, 0, 5, 0], pointsReply(1, 5, 0)]) assert.throws(() => parsePointsReply(reply), /did not understand/);
+});
+test('adds whole points only', () => {
+  const wallet = addPoints(addPoints(freshWallet(), 30), 12);
+  assert.equal(wallet.points, 42);
+  assert.equal(wallet.balance, 20000);
+  for (const n of [-1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) assert.throws(() => addPoints(freshWallet(), n));
+  assert.throws(() => addPoints(addPoints(freshWallet(), Number.MAX_SAFE_INTEGER), 1), /limit/);
+});
+test('points pay part of the price in exact cents', () => {
+  const { wallet, receipt } = purchase(addPoints(freshWallet(), 42), 'latte', 'coffee-01', 'nfc', 'p1', when, true);
+  assert.equal(POINT_CENTS, 10);
+  assert.equal(receipt.pointsUsed, 42);
+  assert.equal(receipt.discount, 420);
+  assert.equal(receipt.amount, 3580);
+  assert.equal(wallet.balance, 20000 - 3580);
+  assert.equal(wallet.points, 0);
+});
+test('points never take the price below 0 and the rest is kept', () => {
+  const { wallet, receipt } = purchase(addPoints(freshWallet(), 500), 'tea', 'coffee-01', 'nfc', 'p2', when, true);
+  assert.equal(receipt.pointsUsed, 150);
+  assert.equal(receipt.amount, 0);
+  assert.equal(wallet.balance, 20000);
+  assert.equal(wallet.points, 350);
+  const broke = addPoints(freshWallet(), 150); broke.balance = 0;
+  assert.equal(purchase(broke, 'tea', 'coffee-01', 'nfc', 'p3', when, true).receipt.amount, 0);
+});
+test('points are kept when the customer does not use them', () => {
+  const { wallet, receipt } = purchase(addPoints(freshWallet(), 42), 'latte', 'coffee-01', 'nfc', 'p4', when, false);
+  assert.equal(receipt.amount, 4000);
+  assert.equal(receipt.pointsUsed, 0);
+  assert.equal(wallet.points, 42);
+});
+test('a receipt with a discount survives saving and loading', () => {
+  const { wallet } = purchase(addPoints(freshWallet(), 42), 'chips', 'coffee-01', 'nfc', 'p5', when, true);
+  assert.deepEqual(restoreWallet(JSON.stringify(wallet)), wallet);
+  const tampered = { ...wallet, receipts: [{ ...wallet.receipts[0], discount: 0 }] };
+  assert.throws(() => restoreWallet(JSON.stringify(tampered)), /Invalid receipt/);
+});
+test('wallets and receipts saved before points still load', () => {
+  const old = { version: 1, balance: 18500, receipts: [{ id: 'old-1', productId: 'chips', productName: 'Chips', amount: 1500, machineId: 'coffee-01', machineName: 'Coffee machine 01', createdAt: '2026-12-02T12:00:00Z', source: 'nfc', balanceAfter: 18500 }] };
+  const wallet = restoreWallet(JSON.stringify(old));
+  assert.equal(wallet.points, 0);
+  assert.equal(wallet.receipts[0].productName, 'Chips');
+  assert.throws(() => restoreWallet(JSON.stringify({ ...old, points: -1 })), /Invalid wallet/);
+  assert.throws(() => restoreWallet(JSON.stringify({ ...old, receipts: [{ ...old.receipts[0], productName: 'Crisps' }] })), /Invalid receipt/);
 });
