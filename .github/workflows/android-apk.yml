@@ -1,0 +1,83 @@
+# Builds an installable Android APK on GitHub's servers (no local Android setup or downloads).
+# Download it from the run's "Artifacts" section: CoffeeTap-apk.
+#
+# Signing: by default the APK uses the React Native template's debug key. To update an app
+# that was installed from a CoffeeTap.apk signed with your own key (keeping its wallet), add
+# repository secrets CT_KEYSTORE_BASE64 (the keystore file, base64) and optionally
+# CT_KEYSTORE_PASSWORD / CT_KEY_ALIAS (default: android / androiddebugkey).
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck, lint, test
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+        env:
+          NODE_ENV: production
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CT_KEY_ALIAS }}
+        run: |
+          built=android/app/build/outputs/apk/release/app-release.apk
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No CT_KEYSTORE_BASE64 secret: keeping the template debug signature."
+            cp "$built" CoffeeTap.apk
+          else
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ct.keystore"
+            apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+            "$apksigner" sign --ks "$RUNNER_TEMP/ct.keystore" \
+              --ks-pass "pass:${KEYSTORE_PASSWORD:-android}" --ks-key-alias "${KEY_ALIAS:-androiddebugkey}" \
+              --out CoffeeTap.apk "$built"
+            rm "$RUNNER_TEMP/ct.keystore"
+          fi
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs CoffeeTap.apk | grep -E "SHA-256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoffeeTap-apk
+          path: CoffeeTap.apk
+          retention-days: 30
