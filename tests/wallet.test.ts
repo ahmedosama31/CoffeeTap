@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addPoints, freshWallet, machineFromUri, POINT_CENTS, purchase, restoreWallet } from '../src/domain/wallet';
+import { addPoints, freshWallet, machineFromUri, POINT_CENTS, products, purchase, restoreWallet } from '../src/domain/wallet';
 import { machineFromRecords } from '../src/domain/ndef';
 import { checkOrderReply, orderCommand, parsePointsReply, pointsCommand } from '../src/domain/order';
 const uri = 'coffeetap://machine/coffee-01';
@@ -18,22 +18,22 @@ test('rejects unrelated, unknown, malformed and misleading tag data', () => {
   assert.throws(() => machineFromRecords([{ tnf: 2, type: 'U', payload: [0, ...bytes(uri)] }]));
 });
 test('deducts exact integer credits and persists a complete receipt', () => {
-  const result = purchase(freshWallet(), 'latte', 'coffee-01', 'nfc', 'test-1', '2026-10-27T12:00:00Z');
-  assert.equal(result.wallet.balance, 16000);
-  assert.equal(result.receipt.amount, 4000);
+  const result = purchase(freshWallet(), 'coffee', 'coffee-01', 'nfc', 'test-1', '2026-10-27T12:00:00Z');
+  assert.equal(result.wallet.balance, 17500);
+  assert.equal(result.receipt.amount, 2500);
   assert.equal(result.receipt.source, 'nfc');
   assert.deepEqual(restoreWallet(JSON.stringify(result.wallet)), result.wallet);
 });
 test('a repeated transaction id is idempotent', () => {
-  const first = purchase(freshWallet(), 'latte', 'coffee-01', 'nfc', 'same', '2026-10-27T12:00:00Z');
-  const again = purchase(first.wallet, 'latte', 'coffee-01', 'nfc', 'same', '2026-10-27T12:00:00Z');
-  assert.equal(again.wallet.balance, 16000);
+  const first = purchase(freshWallet(), 'coffee', 'coffee-01', 'nfc', 'same', '2026-10-27T12:00:00Z');
+  const again = purchase(first.wallet, 'coffee', 'coffee-01', 'nfc', 'same', '2026-10-27T12:00:00Z');
+  assert.equal(again.wallet.balance, 17500);
   assert.equal(again.wallet.receipts.length, 1);
 });
 test('wrong machine and insufficient balance do not change the wallet', () => {
   const wallet = freshWallet(); wallet.balance = 100;
-  assert.throws(() => purchase(wallet, 'latte', 'coffee-01', 'nfc', 'x', '2026-10-27T12:00:00Z'), /Not enough/);
-  assert.throws(() => purchase(wallet, 'latte', 'vending-01', 'nfc', 'x', '2026-10-27T12:00:00Z'), /different machine/);
+  assert.throws(() => purchase(wallet, 'coffee', 'coffee-01', 'nfc', 'x', '2026-10-27T12:00:00Z'), /Not enough/);
+  assert.throws(() => purchase(wallet, 'coffee', 'vending-01', 'nfc', 'x', '2026-10-27T12:00:00Z'), /different machine/);
   assert.equal(wallet.balance, 100); assert.equal(wallet.receipts.length, 0);
 });
 test('corrupt saved wallets are rejected instead of resetting credits', () => {
@@ -87,12 +87,12 @@ test('adds whole points only', () => {
   assert.throws(() => addPoints(addPoints(freshWallet(), Number.MAX_SAFE_INTEGER), 1), /limit/);
 });
 test('points pay part of the price in exact cents', () => {
-  const { wallet, receipt } = purchase(addPoints(freshWallet(), 42), 'latte', 'coffee-01', 'nfc', 'p1', when, true);
+  const { wallet, receipt } = purchase(addPoints(freshWallet(), 42), 'coffee', 'coffee-01', 'nfc', 'p1', when, true);
   assert.equal(POINT_CENTS, 10);
   assert.equal(receipt.pointsUsed, 42);
   assert.equal(receipt.discount, 420);
-  assert.equal(receipt.amount, 3580);
-  assert.equal(wallet.balance, 20000 - 3580);
+  assert.equal(receipt.amount, 2080);
+  assert.equal(wallet.balance, 20000 - 2080);
   assert.equal(wallet.points, 0);
 });
 test('points never take the price below 0 and the rest is kept', () => {
@@ -105,8 +105,8 @@ test('points never take the price below 0 and the rest is kept', () => {
   assert.equal(purchase(broke, 'tea', 'coffee-01', 'nfc', 'p3', when, true).receipt.amount, 0);
 });
 test('points are kept when the customer does not use them', () => {
-  const { wallet, receipt } = purchase(addPoints(freshWallet(), 42), 'latte', 'coffee-01', 'nfc', 'p4', when, false);
-  assert.equal(receipt.amount, 4000);
+  const { wallet, receipt } = purchase(addPoints(freshWallet(), 42), 'coffee', 'coffee-01', 'nfc', 'p4', when, false);
+  assert.equal(receipt.amount, 2500);
   assert.equal(receipt.pointsUsed, 0);
   assert.equal(wallet.points, 42);
 });
@@ -123,4 +123,17 @@ test('wallets and receipts saved before points still load', () => {
   assert.equal(wallet.receipts[0].productName, 'Chips');
   assert.throws(() => restoreWallet(JSON.stringify({ ...old, points: -1 })), /Invalid wallet/);
   assert.throws(() => restoreWallet(JSON.stringify({ ...old, receipts: [{ ...old.receipts[0], productName: 'Crisps' }] })), /Invalid receipt/);
+});
+test('the menu is tea, coffee, Hohos and popcorn; the vending machine sells only Hohos', () => {
+  assert.deepEqual(products.map(p => p.id), ['tea', 'coffee', 'chips', 'popcorn']);
+  assert.equal(purchase(freshWallet(), 'chips', 'vending-01', 'nfc', 'v1', when).receipt.amount, 1500);
+  for (const id of ['tea', 'coffee', 'popcorn']) assert.throws(() => purchase(freshWallet(), id, 'vending-01', 'nfc', 'v2', when), /different machine/);
+  for (const id of ['espresso', 'latte', 'cappuccino', 'water', 'snack']) assert.throws(() => purchase(freshWallet(), id, 'coffee-01', 'nfc', 'v3', when), /Unknown product/);
+});
+test('receipts for items taken off the menu still load with their saved name', () => {
+  const r = (id: string, productId: string, productName: string, amount: number, machineId = 'coffee-01', machineName = 'Coffee machine 01') => ({ id, productId, productName, amount, machineId, machineName, createdAt: when, source: 'nfc', balanceAfter: 10000 });
+  const old = { version: 1, balance: 10000, points: 0, receipts: [r('o1', 'espresso', 'Espresso', 2500), r('o2', 'latte', 'Caffè latte', 4000), r('o3', 'cappuccino', 'Cappuccino', 3500), r('o4', 'water', 'Mineral water', 1000, 'vending-01', 'Vending machine 01'), r('o5', 'snack', 'Chocolate bar', 2000)] };
+  const wallet = restoreWallet(JSON.stringify(old));
+  assert.deepEqual(wallet.receipts.map(x => x.productName), ['Espresso', 'Caffè latte', 'Cappuccino', 'Mineral water', 'Chocolate bar']);
+  assert.throws(() => restoreWallet(JSON.stringify({ ...old, receipts: [r('o6', 'latte', 'Caffè latte', 2500)] })), /Invalid receipt/);
 });

@@ -6,7 +6,7 @@ import { kinds, machines, money, POINT_CENTS, pointsDiscount, products, type Kin
 import { collectPointsFromMachine, orderFromMachine } from '../services/nfc';
 import { useWallet } from '../state/WalletProvider';
 
-const kindLabels: Record<Kind, string> = { coffee: 'Coffee bar', vending: 'Snacks', popcorn: 'Popcorn' };
+const kindLabels: Record<Kind, string> = { coffee: 'Drinks', vending: 'Snacks', popcorn: 'Popcorn' };
 
 export default function Home() {
   const { wallet, ready, error: storageError, pay, topUp, collectPoints } = useWallet();

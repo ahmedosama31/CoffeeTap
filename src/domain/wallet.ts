@@ -3,13 +3,17 @@ export type Kind = (typeof kinds)[number];
 export type Product = { id: string; name: string; description: string; price: number; kind: Kind; icon: string; formerNames?: string[] };
 export const products: Product[] = [
   { id: 'tea', name: 'Tea', description: 'Freshly boiled, ready to steep.', price: 1500, kind: 'coffee', icon: '☕' },
-  { id: 'espresso', name: 'Espresso', description: 'Small cup. Big energy.', price: 2500, kind: 'coffee', icon: '☕' },
-  { id: 'latte', name: 'Caffè latte', description: 'Espresso meets silky milk.', price: 4000, kind: 'coffee', icon: '☕' },
-  { id: 'cappuccino', name: 'Cappuccino', description: 'A little foam, a little joy.', price: 3500, kind: 'coffee', icon: '☕' },
+  { id: 'coffee', name: 'Coffee', description: 'Small cup. Big energy.', price: 2500, kind: 'coffee', icon: '☕' },
   { id: 'chips', name: 'Hohos', description: 'Soft cake, creamy middle, gone too soon.', price: 1500, kind: 'vending', icon: '▤', formerNames: ['Chips'] },
-  { id: 'water', name: 'Mineral water', description: 'A refreshing little reset.', price: 1000, kind: 'vending', icon: '◉' },
-  { id: 'snack', name: 'Chocolate bar', description: 'Your afternoon pick-me-up.', price: 2000, kind: 'vending', icon: '▤' },
   { id: 'popcorn', name: 'Popcorn', description: 'Hot, fresh and popped while you wait.', price: 2000, kind: 'popcorn', icon: '🍿' },
+];
+// No longer on the menu. Kept so receipts saved before the menu was cut still load and check out.
+const retiredProducts: Product[] = [
+  { id: 'espresso', name: 'Espresso', description: '', price: 2500, kind: 'coffee', icon: '☕' },
+  { id: 'latte', name: 'Caffè latte', description: '', price: 4000, kind: 'coffee', icon: '☕' },
+  { id: 'cappuccino', name: 'Cappuccino', description: '', price: 3500, kind: 'coffee', icon: '☕' },
+  { id: 'water', name: 'Mineral water', description: '', price: 1000, kind: 'vending', icon: '◉' },
+  { id: 'snack', name: 'Chocolate bar', description: '', price: 2000, kind: 'vending', icon: '▤' },
 ];
 export type Machine = { id: string; name: string; kinds: Product['kind'][] };
 export const machines: Machine[] = [
@@ -60,7 +64,7 @@ export function purchase(wallet: Wallet, productId: string, machineId: string, s
 }
 function isValidReceipt(r: Receipt | null | undefined, ids: Set<string>): boolean {
   if (!r || typeof r.id !== 'string' || ids.has(r.id)) return false;
-  const product = products.find(p => p.id === r.productId);
+  const product = [...products, ...retiredProducts].find(p => p.id === r.productId);
   const machine = machines.find(m => m.id === r.machineId);
   if (!product || !machine || !machine.kinds.includes(product.kind)) return false;
   const discount = r.discount ?? 0, pointsUsed = r.pointsUsed ?? 0;
