@@ -1,6 +1,6 @@
 # CoffeeTap demo
 
-An Android/iPhone app for a coffee or vending machine demonstration. Select an item, tap the machine's NFC area, spend fake credits, and view a saved receipt. Nothing charges a bank card. An NFC purchase on Android starts the machine: hot drinks run the kettle and pump, snacks turn the spring.
+An Android/iPhone app for a coffee or vending machine demonstration. Select an item, tap the machine's NFC area, spend fake credits, and view a saved receipt. Nothing charges a bank card. An NFC purchase on Android starts the machine: hot drinks run the kettle and pump, snacks turn the spring, and popcorn switches on the popcorn machine for a set time.
 
 ## Try the interface now
 
@@ -11,7 +11,7 @@ npm install
 npm run web
 ```
 
-Open the address printed by Expo. Choose an item and **Try without NFC → Use demo credits**. A new wallet starts with 200 EGP in fake credits. **Add 100** adds fake credits; purchases and history survive restarting the app. Coffee and vending machines have separate menus. Prices are examples and use integer piastres internally.
+Open the address printed by Expo. Choose an item and **Try without NFC → Use demo credits**. A new wallet starts with 200 EGP in fake credits. **Add 100** adds fake credits; purchases and history survive restarting the app. Coffee, snacks and popcorn have separate menus. Prices are examples and use integer piastres internally.
 
 The web preview cannot read NFC. The native app's scan never silently falls back to a simulated tap. Simulation receipts are explicitly labeled.
 
@@ -57,10 +57,10 @@ The NDEF message must contain a well-known URI record with prefix byte `00` and 
 
 | Machine | URI | Products |
 | --- | --- | --- |
-| Coffee and snacks | `coffeetap://machine/coffee-01` | Tea, espresso, latte, cappuccino; Hohos, water, chocolate |
+| Coffee, snacks and popcorn | `coffeetap://machine/coffee-01` | Tea, espresso, latte, cappuccino; Hohos, water, chocolate; popcorn |
 | Vending | `coffeetap://machine/vending-01` | Hohos, water, chocolate |
 
-After reading the URI, the app orders by sending an NFC-A READ of page `0xF1` (hot drink: kettle and pump) or `0xF2` (snack: the spring with the Hohos). The machine answers `CT`, the item and a status (0 accepted, 1 busy, 2 fault); credits are deducted only on 0. This needs the `vending-machine` firmware, not the saved `final-demo` HEX, and works on Android only. Both sides must agree: `src/domain/order.ts` here, `nfc_pn532.inc` there.
+After reading the URI, the app orders by sending an NFC-A READ of page `0xF1` (hot drink: kettle and pump), `0xF2` (snack: the spring with the Hohos) or `0xF4` (popcorn: the relay on PB8 runs the popcorn machine). Page `0xF3` is not an order; it collects game points (below). The machine answers `CT`, the item and a status (0 accepted, 1 busy, 2 fault); credits are deducted only on 0. This needs the `vending-machine` firmware, not the saved `final-demo` HEX, and works on Android only. Both sides must agree: `src/domain/order.ts` here, `nfc_pn532.inc` there.
 
 ### Game points
 

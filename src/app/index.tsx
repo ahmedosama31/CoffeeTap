@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, colors, Header, Notice, s, Screen } from '../components/ui';
-import { machines, money, POINT_CENTS, pointsDiscount, products, type Product } from '../domain/wallet';
+import { kinds, machines, money, POINT_CENTS, pointsDiscount, products, type Kind, type Product } from '../domain/wallet';
 import { collectPointsFromMachine, orderFromMachine } from '../services/nfc';
 import { useWallet } from '../state/WalletProvider';
 
+const kindLabels: Record<Kind, string> = { coffee: 'Coffee bar', vending: 'Snacks', popcorn: 'Popcorn' };
+
 export default function Home() {
   const { wallet, ready, error: storageError, pay, topUp, collectPoints } = useWallet();
-  const [kind, setKind] = useState<'coffee' | 'vending'>('coffee');
+  const [kind, setKind] = useState<Kind>('coffee');
   const [selected, setSelected] = useState<Product>(products[0]);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -73,7 +75,7 @@ export default function Home() {
     {(storageError || error) ? <Notice>{storageError || error}</Notice> : null}
     <View style={{ gap: 16 }}>
       <View style={s.row}><Text style={s.heading}>What’s your mood?</Text><Text style={s.note}>01 / CHOOSE</Text></View>
-      <View style={local.segment}>{(['coffee', 'vending'] as const).map(k => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} disabled={busy} onPress={() => { setKind(k); setSelected(products.find(p => p.kind === k)!); setError(''); }} style={[local.segmentItem, kind === k && { backgroundColor: colors.white }]}><Text style={{ color: kind === k ? colors.ink : colors.muted, fontWeight: '600' }}>{k === 'coffee' ? 'Coffee bar' : 'Snacks & drinks'}</Text></Pressable>)}</View>
+      <View style={local.segment}>{kinds.map(k => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} disabled={busy} onPress={() => { setKind(k); setSelected(products.find(p => p.kind === k)!); setError(''); }} style={[local.segmentItem, kind === k && { backgroundColor: colors.white }]}><Text style={{ color: kind === k ? colors.ink : colors.muted, fontWeight: '600' }}>{kindLabels[k]}</Text></Pressable>)}</View>
       <View style={{ gap: 10 }}>{products.filter(p => p.kind === kind).map(p => <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: selected.id === p.id }} accessibilityLabel={`${p.name}, ${money(p.price)}`} disabled={busy} onPress={() => setSelected(p)} style={[local.product, selected.id === p.id && { borderColor: colors.ink, backgroundColor: '#EBEEDC' }]}>
         <View style={local.icon}><Text style={{ fontSize: 25, color: colors.ink }}>{p.icon}</Text></View><View style={{ flex: 1, gap: 4 }}><Text style={local.productName}>{p.name}</Text><Text style={{ fontSize: 11, color: colors.muted }}>{p.description}</Text></View><View style={{ alignItems: 'flex-end', gap: 8 }}><Text style={{ color: colors.ink, fontWeight: '700', fontSize: 13 }}>{money(p.price)}</Text><View style={[local.radio, selected.id === p.id && { borderColor: colors.ink, borderWidth: 5 }]} /></View>
       </Pressable>)}</View>

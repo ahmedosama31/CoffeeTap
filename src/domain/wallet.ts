@@ -1,4 +1,6 @@
-export type Product = { id: string; name: string; description: string; price: number; kind: 'coffee' | 'vending'; icon: string; formerNames?: string[] };
+export const kinds = ['coffee', 'vending', 'popcorn'] as const;
+export type Kind = (typeof kinds)[number];
+export type Product = { id: string; name: string; description: string; price: number; kind: Kind; icon: string; formerNames?: string[] };
 export const products: Product[] = [
   { id: 'tea', name: 'Tea', description: 'Freshly boiled, ready to steep.', price: 1500, kind: 'coffee', icon: '☕' },
   { id: 'espresso', name: 'Espresso', description: 'Small cup. Big energy.', price: 2500, kind: 'coffee', icon: '☕' },
@@ -7,10 +9,11 @@ export const products: Product[] = [
   { id: 'chips', name: 'Hohos', description: 'Soft cake, creamy middle, gone too soon.', price: 1500, kind: 'vending', icon: '▤', formerNames: ['Chips'] },
   { id: 'water', name: 'Mineral water', description: 'A refreshing little reset.', price: 1000, kind: 'vending', icon: '◉' },
   { id: 'snack', name: 'Chocolate bar', description: 'Your afternoon pick-me-up.', price: 2000, kind: 'vending', icon: '▤' },
+  { id: 'popcorn', name: 'Popcorn', description: 'Hot, fresh and popped while you wait.', price: 2000, kind: 'popcorn', icon: '🍿' },
 ];
 export type Machine = { id: string; name: string; kinds: Product['kind'][] };
 export const machines: Machine[] = [
-  { id: 'coffee-01', name: 'Coffee machine 01', kinds: ['coffee', 'vending'] }, // kettle and spring on one board
+  { id: 'coffee-01', name: 'Coffee machine 01', kinds: ['coffee', 'vending', 'popcorn'] }, // kettle, spring and popcorn relay on one board
   { id: 'vending-01', name: 'Vending machine 01', kinds: ['vending'] },
 ];
 // Game points: collected from the machine, spent as a discount. 1 point = 0.10 EGP.

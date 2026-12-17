@@ -45,6 +45,14 @@ test('tea and chips are both sold by the board and order different things', () =
   assert.deepEqual(orderCommand('coffee'), [0x30, 0xf1]);
   assert.deepEqual(orderCommand('vending'), [0x30, 0xf2]);
 });
+test('popcorn is sold by the board, costs 20 EGP and orders item 4 (page 0xF4)', () => {
+  const { wallet, receipt } = purchase(freshWallet(), 'popcorn', 'coffee-01', 'nfc', 'pop', '2026-12-17T12:00:00Z');
+  assert.equal(receipt.amount, 2000); assert.equal(wallet.balance, 18000);
+  assert.deepEqual(restoreWallet(JSON.stringify(wallet)), wallet);
+  assert.throws(() => purchase(freshWallet(), 'popcorn', 'vending-01', 'nfc', 'pop', '2026-12-17T12:00:00Z'), /different machine/);
+  assert.deepEqual(orderCommand('popcorn'), [0x30, 0xf4]);
+  assert.notDeepEqual(orderCommand('popcorn'), pointsCommand());
+});
 test('only an accepted order for the same item passes', () => {
   const reply = (item: number, status: number) => [0x43, 0x54, item, status, ...Array<number>(12).fill(0)];
   checkOrderReply('coffee', reply(1, 0));
@@ -53,6 +61,11 @@ test('only an accepted order for the same item passes', () => {
   assert.throws(() => checkOrderReply('vending', reply(2, 2)), /fault/);
   assert.throws(() => checkOrderReply('coffee', reply(2, 0)), /did not understand/);
   assert.throws(() => checkOrderReply('coffee', []), /did not understand/);
+  checkOrderReply('popcorn', reply(4, 0));
+  assert.throws(() => checkOrderReply('popcorn', reply(4, 1)), /busy/);
+  assert.throws(() => checkOrderReply('popcorn', reply(4, 2)), /fault/);
+  assert.throws(() => checkOrderReply('popcorn', reply(2, 0)), /did not understand/);
+  assert.throws(() => checkOrderReply('popcorn', reply(3, 0)), /did not understand/);
 });
 const pointsReply = (status: number, low: number, high: number) => [0x43, 0x54, 0x03, status, low, high, ...Array<number>(10).fill(0)];
 const when = '2026-12-06T12:00:00Z';
