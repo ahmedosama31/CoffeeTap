@@ -1,4 +1,4 @@
-export const kinds = ['coffee', 'vending', 'popcorn'] as const;
+export const kinds = ['coffee', 'cold', 'vending', 'popcorn', 'charge'] as const;
 export type Kind = (typeof kinds)[number];
 export type Product = { id: string; name: string; description: string; price: number; kind: Kind; icon: string; formerNames?: string[] };
 export const products: Product[] = [
@@ -6,6 +6,8 @@ export const products: Product[] = [
   { id: 'coffee', name: 'Coffee', description: 'Small cup. Big energy.', price: 2500, kind: 'coffee', icon: '☕' },
   { id: 'chips', name: 'Hohos', description: 'Soft cake, creamy middle, gone too soon.', price: 1500, kind: 'vending', icon: '▤', formerNames: ['Chips'] },
   { id: 'popcorn', name: 'Popcorn', description: 'Hot, fresh and popped while you wait.', price: 2000, kind: 'popcorn', icon: '🍿' },
+  { id: 'pepsi', name: 'Pepsi', description: 'Ice-cold fizz, poured into your cup.', price: 2000, kind: 'cold', icon: '🥤' },
+  { id: 'charge', name: 'Phone charging', description: '10 minutes of power for your phone.', price: 1000, kind: 'charge', icon: '🔌' },
 ];
 // No longer on the menu. Kept so receipts saved before the menu was cut still load and check out.
 const retiredProducts: Product[] = [
@@ -17,7 +19,7 @@ const retiredProducts: Product[] = [
 ];
 export type Machine = { id: string; name: string; kinds: Product['kind'][] };
 export const machines: Machine[] = [
-  { id: 'coffee-01', name: 'Coffee machine 01', kinds: ['coffee', 'vending', 'popcorn'] }, // kettle, spring and popcorn relay on one board
+  { id: 'coffee-01', name: 'Coffee machine 01', kinds: ['coffee', 'cold', 'vending', 'popcorn', 'charge'] }, // everything on one board
   { id: 'vending-01', name: 'Vending machine 01', kinds: ['vending'] },
 ];
 // Game points: collected from the machine, spent as a discount. 1 point = 0.10 EGP.

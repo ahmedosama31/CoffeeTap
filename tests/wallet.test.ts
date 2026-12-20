@@ -40,10 +40,12 @@ test('corrupt saved wallets are rejected instead of resetting credits', () => {
   for (const raw of ['null', '{}', '{"version":1,"balance":-1,"receipts":[]}', '{"version":1,"balance":10,"receipts":[null]}']) assert.throws(() => restoreWallet(raw));
   assert.equal(restoreWallet(null).balance, 20000);
 });
-test('tea and chips are both sold by the board and order different things', () => {
-  for (const id of ['tea', 'chips']) assert.equal(purchase(freshWallet(), id, 'coffee-01', 'nfc', id, '2026-12-02T12:00:00Z').receipt.machineId, 'coffee-01');
-  assert.deepEqual(orderCommand('coffee'), [0x30, 0xf1]);
-  assert.deepEqual(orderCommand('vending'), [0x30, 0xf2]);
+test('tea, coffee and chips are sold by the board and order different things', () => {
+  for (const id of ['tea', 'coffee', 'chips']) assert.equal(purchase(freshWallet(), id, 'coffee-01', 'nfc', id, '2026-12-02T12:00:00Z').receipt.machineId, 'coffee-01');
+  assert.deepEqual(orderCommand('tea'), [0x30, 0xf1]);
+  assert.deepEqual(orderCommand('coffee'), [0x30, 0xf5]);
+  assert.deepEqual(orderCommand('chips'), [0x30, 0xf2]);
+  assert.throws(() => orderCommand('latte'), /does not make/);
 });
 test('popcorn is sold by the board, costs 20 EGP and orders item 4 (page 0xF4)', () => {
   const { wallet, receipt } = purchase(freshWallet(), 'popcorn', 'coffee-01', 'nfc', 'pop', '2026-12-17T12:00:00Z');
@@ -53,13 +55,26 @@ test('popcorn is sold by the board, costs 20 EGP and orders item 4 (page 0xF4)',
   assert.deepEqual(orderCommand('popcorn'), [0x30, 0xf4]);
   assert.notDeepEqual(orderCommand('popcorn'), pointsCommand());
 });
+test('Pepsi and phone charging are sold by the board and order items 6 and 7', () => {
+  for (const [id, price, page] of [['pepsi', 2000, 0xf6], ['charge', 1000, 0xf7]] as const) {
+    const { wallet, receipt } = purchase(freshWallet(), id, 'coffee-01', 'nfc', id, '2026-12-20T12:00:00Z');
+    assert.equal(receipt.amount, price); assert.equal(wallet.balance, 20000 - price);
+    assert.deepEqual(restoreWallet(JSON.stringify(wallet)), wallet);
+    assert.throws(() => purchase(freshWallet(), id, 'vending-01', 'nfc', id, '2026-12-20T12:00:00Z'), /different machine/);
+    assert.deepEqual(orderCommand(id), [0x30, page]);
+    const reply = (status: number) => [0x43, 0x54, page - 0xf0, status, ...Array<number>(12).fill(0)];
+    checkOrderReply(id, reply(0));
+    assert.throws(() => checkOrderReply(id, reply(4)), /not available.*No credits/);
+  }
+});
 test('only an accepted order for the same item passes', () => {
   const reply = (item: number, status: number) => [0x43, 0x54, item, status, ...Array<number>(12).fill(0)];
-  checkOrderReply('coffee', reply(1, 0));
-  checkOrderReply('vending', reply(2, 0));
-  assert.throws(() => checkOrderReply('coffee', reply(1, 1)), /busy/);
-  assert.throws(() => checkOrderReply('vending', reply(2, 2)), /fault/);
-  assert.throws(() => checkOrderReply('coffee', reply(2, 0)), /did not understand/);
+  checkOrderReply('tea', reply(1, 0));
+  checkOrderReply('coffee', reply(5, 0));
+  checkOrderReply('chips', reply(2, 0));
+  assert.throws(() => checkOrderReply('coffee', reply(5, 1)), /busy/);
+  assert.throws(() => checkOrderReply('chips', reply(2, 2)), /fault/);
+  assert.throws(() => checkOrderReply('coffee', reply(1, 0)), /did not understand/);
   assert.throws(() => checkOrderReply('coffee', []), /did not understand/);
   checkOrderReply('popcorn', reply(4, 0));
   assert.throws(() => checkOrderReply('popcorn', reply(4, 1)), /busy/);
@@ -124,10 +139,10 @@ test('wallets and receipts saved before points still load', () => {
   assert.throws(() => restoreWallet(JSON.stringify({ ...old, points: -1 })), /Invalid wallet/);
   assert.throws(() => restoreWallet(JSON.stringify({ ...old, receipts: [{ ...old.receipts[0], productName: 'Crisps' }] })), /Invalid receipt/);
 });
-test('the menu is tea, coffee, Hohos and popcorn; the vending machine sells only Hohos', () => {
-  assert.deepEqual(products.map(p => p.id), ['tea', 'coffee', 'chips', 'popcorn']);
+test('the menu is tea, coffee, Hohos, popcorn, Pepsi and phone charging; the vending machine sells only Hohos', () => {
+  assert.deepEqual(products.map(p => p.id), ['tea', 'coffee', 'chips', 'popcorn', 'pepsi', 'charge']);
   assert.equal(purchase(freshWallet(), 'chips', 'vending-01', 'nfc', 'v1', when).receipt.amount, 1500);
-  for (const id of ['tea', 'coffee', 'popcorn']) assert.throws(() => purchase(freshWallet(), id, 'vending-01', 'nfc', 'v2', when), /different machine/);
+  for (const id of ['tea', 'coffee', 'popcorn', 'pepsi', 'charge']) assert.throws(() => purchase(freshWallet(), id, 'vending-01', 'nfc', 'v2', when), /different machine/);
   for (const id of ['espresso', 'latte', 'cappuccino', 'water', 'snack']) assert.throws(() => purchase(freshWallet(), id, 'coffee-01', 'nfc', 'v3', when), /Unknown product/);
 });
 test('receipts for items taken off the menu still load with their saved name', () => {

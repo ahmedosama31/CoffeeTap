@@ -55,8 +55,8 @@ async function withMachine<T>(signal: AbortSignal, androidOnly: string, exchange
 export function orderFromMachine(signal: AbortSignal, product: Product): Promise<Machine> {
   return withMachine(signal, 'Ordering from the machine currently works on Android only.', async (machine, send) => {
     checkSells(machine, product);
-    const reply = await send(orderCommand(product.kind), 'The machine did not confirm the order, so no credits were taken. If it is not running, hold the phone still and tap again.');
-    checkOrderReply(product.kind, reply);
+    const reply = await send(orderCommand(product.id), 'The machine did not confirm the order, so no credits were taken. If it is not running, hold the phone still and tap again.');
+    checkOrderReply(product.id, reply);
     return machine;
   });
 }

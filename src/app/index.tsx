@@ -6,7 +6,7 @@ import { kinds, machines, money, POINT_CENTS, pointsDiscount, products, type Kin
 import { collectPointsFromMachine, orderFromMachine } from '../services/nfc';
 import { useWallet } from '../state/WalletProvider';
 
-const kindLabels: Record<Kind, string> = { coffee: 'Drinks', vending: 'Snacks', popcorn: 'Popcorn' };
+const kindLabels: Record<Kind, string> = { coffee: 'Hot drinks', cold: 'Cold drinks', vending: 'Snacks', popcorn: 'Popcorn', charge: 'Charging' };
 
 export default function Home() {
   const { wallet, ready, error: storageError, pay, topUp, collectPoints } = useWallet();
@@ -100,8 +100,8 @@ const local = StyleSheet.create({
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.white },
   walletFoot: { color: '#BFCDC3', fontSize: 9, letterSpacing: 1.2 },
   topup: { backgroundColor: colors.lime, borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
-  segment: { padding: 4, borderRadius: 14, backgroundColor: '#E7E8DF', flexDirection: 'row' },
-  segmentItem: { flex: 1, alignItems: 'center', padding: 12, borderRadius: 11 },
+  segment: { padding: 4, borderRadius: 14, backgroundColor: '#E7E8DF', flexDirection: 'row', flexWrap: 'wrap' },
+  segmentItem: { flexGrow: 1, flexBasis: '30%', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 11 },
   product: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12, backgroundColor: colors.white, borderRadius: 18, borderWidth: 1.5, borderColor: 'transparent' },
   icon: { width: 47, height: 52, backgroundColor: '#F5F3EC', alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   productName: { color: colors.ink, fontSize: 15, fontWeight: '700' },
