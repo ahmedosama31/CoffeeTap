@@ -1,5 +1,7 @@
 # Builds an installable Android APK on GitHub's servers (no local Android setup or downloads).
-# Download it from the run's "Artifacts" section: CoffeeTap-apk.
+# Download it from the run's "Artifacts" section: CoffeeTap-apk. Builds from main (and manual
+# runs) are also published as a public GitHub Release, so the newest APK is always at
+# https://github.com/ahmedosama31/CoffeeTap/releases/latest/download/CoffeeTap.apk
 #
 # Signing: by default the APK uses the React Native template's debug key. To update an app
 # that was installed from a CoffeeTap.apk signed with your own key (keeping its wallet), add
@@ -20,6 +22,8 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -83,3 +87,14 @@ jobs:
           name: CoffeeTap-apk
           path: CoffeeTap.apk
           retention-days: 30
+
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="apk-${{ github.run_number }}"
+          gh release create "$tag" CoffeeTap.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+            --title "CoffeeTap APK #${{ github.run_number }}" \
+            --notes "Built from ${{ github.sha }} on ${{ github.ref_name }}. Android 64-bit (arm64) phones."
